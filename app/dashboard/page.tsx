@@ -909,7 +909,7 @@ export default function Home() {
         const sent = row.connections_sent || 0;
         const accepted = row.connections_accepted || 0;
         const replies = row.replies_received || 0;
-        const replyRate = sent ? Math.round((replies / sent) * 100) : (accepted ? Math.round((replies / accepted) * 100) : 0);
+        const replyRate = accepted ? Math.round((replies / accepted) * 100) : 0;
         return [
           clientNames.get(row.client_id) || "", row.name, row.status.replaceAll("_", " ").replace(/^./, (letter: string) => letter.toUpperCase()), row.lead_count || 0,
           sent, accepted, sent ? Math.round((accepted / sent) * 100) : 0,
@@ -1215,7 +1215,8 @@ export default function Home() {
   const heroConnectionsAccepted = heroCampaigns.reduce((sum, campaign) => sum + campaign.connectionsAccepted, 0);
   const heroRepliesReceived = heroCampaigns.reduce((sum, campaign) => sum + campaign.repliesReceived, 0);
   const heroAcceptanceRate = heroConnectionsSent ? Math.round((heroConnectionsAccepted / heroConnectionsSent) * 100) : 0;
-  const heroReplyRate = heroConnectionsSent ? Math.round((heroRepliesReceived / heroConnectionsSent) * 100) : 0;
+  // Reply rate is replies out of accepted connections, not out of invites sent.
+  const heroReplyRate = heroConnectionsAccepted ? Math.round((heroRepliesReceived / heroConnectionsAccepted) * 100) : 0;
   const campaignAlerts = manageModal ? alerts.filter((alert) => alert.campaignId === manageModal.id) : [];
   const accountAlerts = accountModal ? alerts.filter((alert) => alert.campaignId === null && alert.clientId === accountModal.id) : [];
   // Alerts a client authored about their own action (e.g. the automatic
@@ -1424,7 +1425,7 @@ export default function Home() {
             </div>
             <div className="metricRates">
               <div className="metricRate"><strong>{campaignMetrics.connectionsSent ? Math.round((campaignMetrics.connectionsAccepted / campaignMetrics.connectionsSent) * 100) : 0}%</strong><span>Acceptance rate</span></div>
-              <div className="metricRate"><strong>{campaignMetrics.connectionsSent ? Math.round((campaignMetrics.repliesReceived / campaignMetrics.connectionsSent) * 100) : (campaignMetrics.connectionsAccepted ? Math.round((campaignMetrics.repliesReceived / campaignMetrics.connectionsAccepted) * 100) : 0)}%</strong><span>Reply rate</span></div>
+              <div className="metricRate"><strong>{campaignMetrics.connectionsAccepted ? Math.round((campaignMetrics.repliesReceived / campaignMetrics.connectionsAccepted) * 100) : 0}%</strong><span>Reply rate</span></div>
             </div>
             {metricsError && <p className="formError" role="alert">{metricsError}</p>}
             <button className="secondary" style={{ width: "100%", marginTop: 14 }} disabled={metricsSaving} onClick={saveCampaignMetrics}>{metricsSaving ? "Saving…" : "Save metrics"}</button>
@@ -1613,7 +1614,7 @@ export default function Home() {
                 </div>
                 <div className="metricRates">
                   <div className="metricRate"><strong>{clientCampaignDetail.connectionsSent ? Math.round((clientCampaignDetail.connectionsAccepted / clientCampaignDetail.connectionsSent) * 100) : 0}%</strong><span>Acceptance rate</span></div>
-                  <div className="metricRate"><strong>{clientCampaignDetail.connectionsSent ? Math.round((clientCampaignDetail.repliesReceived / clientCampaignDetail.connectionsSent) * 100) : (clientCampaignDetail.connectionsAccepted ? Math.round((clientCampaignDetail.repliesReceived / clientCampaignDetail.connectionsAccepted) * 100) : 0)}%</strong><span>Reply rate</span></div>
+                  <div className="metricRate"><strong>{clientCampaignDetail.connectionsAccepted ? Math.round((clientCampaignDetail.repliesReceived / clientCampaignDetail.connectionsAccepted) * 100) : 0}%</strong><span>Reply rate</span></div>
                 </div>
               </>}
               {clientLeadStatuses.length > 0 && (() => {
