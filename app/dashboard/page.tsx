@@ -244,6 +244,8 @@ export default function Home() {
   const [clientLeadStageFilter, setClientLeadStageFilter] = useState("all");
   const [clientLeadCategoryFilter, setClientLeadCategoryFilter] = useState("all");
   const [clientLeadSearch, setClientLeadSearch] = useState("");
+  const [clientLeadCategorySavingId, setClientLeadCategorySavingId] = useState<string | null>(null);
+  const [clientLeadCategoryError, setClientLeadCategoryError] = useState("");
   // Admin-facing lead statuses and filter state
   const [adminLeadStatuses, setAdminLeadStatuses] = useState<LeadStatus[]>([]);
   const [adminLeadStatusExpanded, setAdminLeadStatusExpanded] = useState(false);
@@ -822,6 +824,25 @@ export default function Home() {
       setAdminLeadCategoryError(error instanceof Error ? error.message : "Unable to save this category.");
     } finally { setAdminLeadCategorySavingId(null); }
   }
+  // Clients have no direct UPDATE on lead_statuses (the rest of the row is
+  // admin-authoritative), so their tag changes go through the API route,
+  // which only ever writes category_id and checks ownership.
+  async function chooseClientLeadCategory(leadStatusId: string, categoryId: string | null) {
+    const previous = clientLeadStatuses.find((lead) => lead.id === leadStatusId)?.categoryId ?? null;
+    setClientLeadCategorySavingId(leadStatusId);
+    setClientLeadCategoryError("");
+    setClientLeadStatuses((current) => current.map((lead) => lead.id === leadStatusId ? { ...lead, categoryId } : lead));
+    try {
+      const response = await fetch(`/api/client/lead-statuses/${encodeURIComponent(leadStatusId)}`, { method: "PATCH", headers: { "Content-Type": "application/json", ...(await authHeader()) }, body: JSON.stringify({ categoryId }) });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error || "Unable to save this tag.");
+      }
+    } catch (error) {
+      setClientLeadStatuses((current) => current.map((lead) => lead.id === leadStatusId ? { ...lead, categoryId: previous } : lead));
+      setClientLeadCategoryError(error instanceof Error ? error.message : "Unable to save this tag.");
+    } finally { setClientLeadCategorySavingId(null); }
+  }
   async function saveCampaignMetrics() {
     if (!manageModal) return;
     const campaignId = manageModal.id;
@@ -924,6 +945,7 @@ export default function Home() {
     setClientCampaignError("");
     setClientCampaignDetail(null);
     setClientLeadStatuses([]);
+    setClientLeadCategoryError("");
     setLeadStatusExpanded(false);
     setClientLeadStageFilter("all");
     setClientLeadCategoryFilter("all");
@@ -1629,8 +1651,9 @@ export default function Home() {
                       )}
                     </div>
                     <p className="modalIntro">
-                      Status for each prospect in this campaign, current as of your last metrics update. Your Myntmore team tags prospects with labels such as Hot or Cold for you.
+                      Status for each prospect in this campaign, current as of your last metrics update. Use the tag dropdown on each prospect to mark where they stand (your Myntmore team may tag them too).
                     </p>
+                    {clientLeadCategoryError && <p className="formError" role="alert">{clientLeadCategoryError}</p>}
 
                     <div className="leadFilterBar">
                       <div className="leadFilterRow">
@@ -1672,7 +1695,6 @@ export default function Home() {
                           const name = [lead.firstName, lead.lastName].filter(Boolean).join(" ") || "Unnamed prospect";
                           const stage = lead.repliedAt ? "Replied" : lead.connectedAt ? "Accepted" : lead.connectionRequestDate ? "Sent" : "Not yet sent";
                           const stageClass = lead.repliedAt ? "replied" : lead.connectedAt ? "accepted" : lead.connectionRequestDate ? "sent" : "pending";
-                          const category = leadCategories.find((current) => current.id === lead.categoryId);
                           return (
                             <div className="leadStatusRow" key={lead.id || lead.linkedinUrl}>
                               <div className="leadStatusHeader">
@@ -1688,7 +1710,7 @@ export default function Home() {
                                 </div>
                                 <div className="leadStatusActions">
                                   <span className={`leadStatusPill ${stageClass}`}>{stage}</span>
-                                  {category && <span className="leadCategoryBadge" style={{ color: category.color, borderColor: category.color }}>{category.name}</span>}
+                                  <TagPicker value={lead.categoryId || ""} options={leadCategories} disabled={clientLeadCategorySavingId === lead.id || leadCategories.length === 0} label={`Tag for ${name}`} onChange={(id) => chooseClientLeadCategory(lead.id, id || null)} />
                                 </div>
                               </div>
 

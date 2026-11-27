@@ -1,5 +1,5 @@
-// The fixed set of tags the Myntmore team applies to a client's prospects.
-// Clients see these read-only; only admins assign them. Order here is the
+// The fixed set of tags applied to a client's prospects. Clients and admins
+// can both assign them; only admins can change the set itself. Order here is the
 // display order (stored as `position`). Keep supabase/migrations/
 // 20261117000000_standard_lead_tags.sql in sync if this list changes.
 export const DEFAULT_LEAD_TAGS: { name: string; color: string }[] = [

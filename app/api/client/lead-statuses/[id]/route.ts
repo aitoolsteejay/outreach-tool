@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/supabase/require-user";
 
-// Lets a client tag one of their own leads with a category (Hot/Cold/
-// whatever they've defined) or clear it back to uncategorized. Clients
+// Lets a client (or an admin) tag one of the client's leads with one of the
+// client's standard tags, or clear it back to untagged. Clients can choose
+// from the fixed tag set but can't create, rename or delete tags
+// (lead_categories is read-only for them). Clients
 // have no direct UPDATE grant on outreach.lead_statuses (see
 // "Admins manage lead statuses" in its migration) -- the rest of that row
 // (connection_request_date, connected_at, replied_at, ...) is
@@ -11,8 +13,6 @@ import { requireUser } from "@/lib/supabase/require-user";
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireUser(request);
   if (!auth.ok) return auth.response;
-  // Tags are applied by the Myntmore team only; clients see them read-only.
-  if (auth.role !== "admin") return NextResponse.json({ error: "Only the Myntmore team can change prospect tags." }, { status: 403 });
   const { id: leadStatusId } = await params;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });

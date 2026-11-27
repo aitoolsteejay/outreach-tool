@@ -528,8 +528,8 @@ only contains the client's own campaign. Name the file after the campaign.
 
 ### 8.5 Prospect tags: change the tag list
 ```
-Prospect tags are a fixed set of 12, applied only by admins; clients see them
-read-only. The list lives in lib/lead-tags.ts (DEFAULT_LEAD_TAGS) and is mirrored
+Prospect tags are a fixed set of 12; clients and admins can both assign them,
+but only admins can change the set. The list lives in lib/lead-tags.ts (DEFAULT_LEAD_TAGS) and is mirrored
 in supabase/migrations/20261117000000_standard_lead_tags.sql.
 Change the tag set to: <LIST OF TAGS WITH COLORS>.
 Do: update lib/lead-tags.ts; write a NEW migration (never edit the old one) that
