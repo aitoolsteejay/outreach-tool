@@ -222,7 +222,7 @@ export default function Home() {
   const [clientCampaignModal, setClientCampaignModal] = useState<Campaign | null>(null);
   const [clientCampaignLoading, setClientCampaignLoading] = useState(false);
   const [clientCampaignError, setClientCampaignError] = useState("");
-  const [clientCampaignDetail, setClientCampaignDetail] = useState<(CampaignBrief & { connectionsSent: number; connectionsAccepted: number; repliesReceived: number; positiveReplies: number; submittedAt?: string }) | null>(null);
+  const [clientCampaignDetail, setClientCampaignDetail] = useState<(CampaignBrief & { connectionsSent: number; connectionsAccepted: number; repliesReceived: number; positiveReplies: number; leadCount: number; submittedAt?: string }) | null>(null);
   type LeadStatus = {
     id: string;
     linkedinUrl: string;
@@ -962,7 +962,7 @@ export default function Home() {
       const supabase = createClient();
       const [campaignResult, leadStatusesResult] = await Promise.all([
         supabase.schema("outreach").from("campaigns")
-          .select("goal,offer,tone,messaging_strategy,connection_note,follow_up_count,follow_up_messages,follow_up_delay_days,connections_sent,connections_accepted,replies_received,positive_replies,submitted_at")
+          .select("goal,offer,tone,messaging_strategy,connection_note,follow_up_count,follow_up_messages,follow_up_delay_days,connections_sent,connections_accepted,replies_received,positive_replies,lead_count,submitted_at")
           .eq("id", campaign.id).single(),
         supabase.schema("outreach").from("lead_statuses")
           .select("id,linkedin_url,first_name,last_name,company,connection_request_date,connected_at,replied_at,category_id,reply_text,job_title,email,phone,location")
@@ -978,7 +978,7 @@ export default function Home() {
         connectionNote: data.connection_note || "", followUps: (data.follow_up_messages || []).slice(0, data.follow_up_count || 1),
         followUpDelays: (data.follow_up_delay_days && data.follow_up_delay_days.length ? data.follow_up_delay_days : DEFAULT_FOLLOW_UP_DELAYS).slice(0, data.follow_up_count || 1),
         connectionsSent: data.connections_sent || 0, connectionsAccepted: data.connections_accepted || 0,
-        repliesReceived: data.replies_received || 0, positiveReplies: data.positive_replies || 0, submittedAt: data.submitted_at,
+        repliesReceived: data.replies_received || 0, positiveReplies: data.positive_replies || 0, leadCount: data.lead_count || 0, submittedAt: data.submitted_at,
       });
       // Non-fatal: the per-lead list is a supplementary view inside this
       // modal, not the thing it exists for, so a failure loading it
@@ -1574,8 +1574,35 @@ export default function Home() {
             {clientCampaignLoading ? <p className="modalIntro">Loading…</p> : clientCampaignError ? (
               <p className="formError" role="alert">{clientCampaignError}</p>
             ) : clientCampaignDetail && <>
+              {(() => {
+                // Campaign metrics sit at the top of the campaign so they're the
+                // first thing a client sees. The stored totals are what the admin
+                // team saves; until they've saved any, fall back to counting the
+                // per-prospect dates (which the admin's contact export already
+                // filled in) so the client isn't left looking at zeros.
+                const storedAny = clientCampaignDetail.connectionsSent > 0 || clientCampaignDetail.connectionsAccepted > 0 || clientCampaignDetail.repliesReceived > 0;
+                const sent = storedAny ? clientCampaignDetail.connectionsSent : clientLeadStatuses.filter((lead) => lead.connectionRequestDate || lead.connectedAt || lead.repliedAt).length;
+                const accepted = storedAny ? clientCampaignDetail.connectionsAccepted : clientLeadStatuses.filter((lead) => lead.connectedAt || lead.repliedAt).length;
+                const replied = storedAny ? clientCampaignDetail.repliesReceived : clientLeadStatuses.filter((lead) => lead.repliedAt).length;
+                const prospects = Math.max(clientCampaignDetail.leadCount, clientLeadStatuses.length);
+                return <>
+                  <h3 className="modalSectionTitle" style={{ marginTop: 0 }}>Campaign metrics</h3>
+                  <div className="metricRates">
+                    <div className="metricRate"><strong>{prospects}</strong><span>Prospects</span></div>
+                    <div className="metricRate"><strong>{sent}</strong><span>Requests sent</span></div>
+                    <div className="metricRate"><strong>{accepted}</strong><span>Accepted</span></div>
+                    <div className="metricRate"><strong>{replied}</strong><span>Replied</span></div>
+                  </div>
+                  <div className="metricRates">
+                    <div className="metricRate"><strong>{sent ? Math.round((accepted / sent) * 100) : 0}%</strong><span>Acceptance rate</span></div>
+                    <div className="metricRate"><strong>{accepted ? Math.round((replied / accepted) * 100) : 0}%</strong><span>Reply rate</span></div>
+                  </div>
+                  {sent === 0 && <p className="modalIntro" style={{ marginTop: 10 }}>Outreach hasn&apos;t started yet. These numbers will update as connection requests go out.</p>}
+                  <div className="sectionDivider" />
+                </>;
+              })()}
               <div className="sectionHeadRow">
-                <h3 className="modalSectionTitle" style={{ marginTop: 0 }}>Campaign brief</h3>
+                <h3 className="modalSectionTitle">Campaign brief</h3>
                 {!editingCampaign && clientCampaignModal.status !== "Completed" && <button type="button" className="expandToggle" onClick={startEditingCampaign}>Edit</button>}
               </div>
               {!editingCampaign ? <>
@@ -1603,20 +1630,6 @@ export default function Home() {
                   <button type="button" className="primary" disabled={editCampaignSaving || !editCampaignForm.connectionNote.trim() || editCampaignForm.followUps.slice(0, editCampaignForm.followUpCount).some((message) => !message.trim())} onClick={saveCampaignEdits}>{editCampaignSaving ? "Saving…" : "Save changes"}</button>
                 </div>
               </div>}
-              {(clientCampaignDetail.connectionsSent > 0 || clientCampaignDetail.repliesReceived > 0) && <>
-                <div className="sectionDivider" />
-                <h3 className="modalSectionTitle">Performance</h3>
-                <div className="metricRates">
-                  <div className="metricRate"><strong>{clientLeadStatuses.length}</strong><span>Prospects</span></div>
-                  <div className="metricRate"><strong>{clientCampaignDetail.connectionsSent}</strong><span>Requests sent</span></div>
-                  <div className="metricRate"><strong>{clientCampaignDetail.connectionsAccepted}</strong><span>Accepted</span></div>
-                  <div className="metricRate"><strong>{clientCampaignDetail.repliesReceived}</strong><span>Replied</span></div>
-                </div>
-                <div className="metricRates">
-                  <div className="metricRate"><strong>{clientCampaignDetail.connectionsSent ? Math.round((clientCampaignDetail.connectionsAccepted / clientCampaignDetail.connectionsSent) * 100) : 0}%</strong><span>Acceptance rate</span></div>
-                  <div className="metricRate"><strong>{clientCampaignDetail.connectionsAccepted ? Math.round((clientCampaignDetail.repliesReceived / clientCampaignDetail.connectionsAccepted) * 100) : 0}%</strong><span>Reply rate</span></div>
-                </div>
-              </>}
               {clientLeadStatuses.length > 0 && (() => {
                 const query = clientLeadSearch.trim().toLowerCase();
                 const filtered = clientLeadStatuses.filter((lead) => {
